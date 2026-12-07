@@ -46,12 +46,15 @@ window.__ModuleLoader__.load({
     // ---------------- 主题表 ----------------
 
     const THEMES = [
+      { id: 'starlight', name: '星辰', base: '#05060d', a: '167,139,250', b: '110,168,254',
+        bg: 'black', fx: ['nebula', 'stars', 'meteor'], hud: [],
+        hint: '只剩星星和流星' },
       { id: 'play', name: '游玩', base: '#08080c', a: '110,168,254', b: '249,168,212',
         bg: 'grid', fx: ['judgment', 'notes', 'stars'], hud: ['progress', 'score', 'diff'],
         hint: '一条会动的判定线，音符落下来' },
       { id: 'select', name: '选歌', base: '#0d0d12', a: '167,139,250', b: '249,168,212',
         bg: 'none', fx: [], hud: [],
-        hint: '官方选歌界面 · 复刻' },
+        hint: '官方选歌界面 · 复刻', hidden: true },
       { id: 'home', name: '主界面', base: '#101014', a: '235,242,255', b: '110,168,254',
         bg: 'parallelogram', fx: ['blocks'], hud: [],
         hint: '平行四边形章节块，横向漂' },
@@ -427,6 +430,18 @@ html[data-meteor-skin="full"] [class*="pill"] {
 
     // ---------------- 绘制：动效 ----------------
 
+    function fxNebula(ctx, V, t) {
+      const x = V.w * 0.72 + Math.sin(t * 0.03) * 70
+      const y = V.h * 0.28 + Math.cos(t * 0.021) * 40
+      const r = Math.max(V.w, V.h) * 0.6
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r)
+      g.addColorStop(0, 'rgba(' + V.theme.a + ',' + (V.dark ? 0.075 : 0.045) + ')')
+      g.addColorStop(0.5, 'rgba(' + V.theme.b + ',' + (V.dark ? 0.035 : 0.02) + ')')
+      g.addColorStop(1, 'rgba(' + V.theme.b + ',0)')
+      ctx.fillStyle = g
+      ctx.fillRect(0, 0, V.w, V.h)
+    }
+
     function fxStars(ctx, V, S, t, dt) {
       for (let i = 0; i < S.stars.length; i += 1) {
         const s = S.stars[i]
@@ -742,6 +757,7 @@ html[data-meteor-skin="full"] [class*="pill"] {
 
         // 动效
         const fx = theme.fx
+        if (fx.includes('nebula')) fxNebula(ctx, V, t)
         if (fx.includes('stars')) fxStars(ctx, V, scene, t, dt)
         if (fx.includes('tower')) fxTower(ctx, V, scene, t)
         if (fx.includes('domearc')) fxDomeArc(ctx, V, scene, t)
@@ -988,8 +1004,9 @@ html[data-meteor-skin="full"] [class*="pill"] {
       const canvasRef = useRef(null)
       const sceneRef = useRef(null)
       const [themeId, setThemeId] = useState(() => {
-        const id = readStore(STORE_KEY, 'select')
-        return THEMES.some((t) => t.id === id) ? id : 'select'
+        const id = readStore(STORE_KEY, 'starlight')
+        const hit = THEMES.find((t) => t.id === id)
+        return hit && !hit.hidden ? id : 'starlight'
       })
       const [skin, setSkin] = useState(() => {
         const v = readStore(SKIN_KEY, 'off')
@@ -1068,7 +1085,7 @@ html[data-meteor-skin="full"] [class*="pill"] {
             display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8,
           },
         },
-        THEMES.map((t) => h('button', {
+        THEMES.filter((t) => !t.hidden).map((t) => h('button', {
           key: t.id,
           type: 'button',
           onClick: () => choose(t.id),
