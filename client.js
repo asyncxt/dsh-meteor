@@ -47,8 +47,8 @@ window.__ModuleLoader__.load({
 
     const THEMES = [
       { id: 'starlight', name: '星辰', base: '#05060d', a: '167,139,250', b: '110,168,254',
-        bg: 'black', fx: ['nebula', 'stars', 'meteor'], hud: [],
-        hint: '只剩星星和流星' },
+        bg: 'black', fx: ['nebula', 'milkyway', 'stars', 'dust', 'constellation', 'meteor'], hud: [],
+        hint: '星云、银河、星座、星尘和流星' },
       { id: 'play', name: '游玩', base: '#08080c', a: '110,168,254', b: '249,168,212',
         bg: 'grid', fx: ['judgment', 'notes', 'stars'], hud: ['progress', 'score', 'diff'],
         hint: '一条会动的判定线，音符落下来' },
@@ -430,8 +430,7 @@ html[data-meteor-skin="full"] [class*="pill"] {
 
     // ---------------- 绘制：动效 ----------------
 
-    function fxNebula(ctx, V, t) {
-      const x = V.w * 0.72 + Math.sin(t * 0.03) * 70
+    function fxNebula(ctx, V, t) {      const x = V.w * 0.72 + Math.sin(t * 0.03) * 70
       const y = V.h * 0.28 + Math.cos(t * 0.021) * 40
       const r = Math.max(V.w, V.h) * 0.6
       const g = ctx.createRadialGradient(x, y, 0, x, y, r)
@@ -442,16 +441,118 @@ html[data-meteor-skin="full"] [class*="pill"] {
       ctx.fillRect(0, 0, V.w, V.h)
     }
 
+    // 银河带：几条斜着的柔光椭圆，慢慢漂
+    function fxMilkyWay(ctx, V, t) {
+      ctx.save()
+      ctx.translate(V.w * 0.52, V.h * 0.40)
+      ctx.rotate(-0.44 + Math.sin(t * 0.018) * 0.022)
+      for (let i = 0; i < 3; i += 1) {
+        const w = V.w * (1.0 + i * 0.3)
+        const h = V.h * (0.16 + i * 0.07)
+        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, Math.max(w, h) * 0.5)
+        g.addColorStop(0, 'rgba(' + V.theme.a + ',' + (V.dark ? 0.052 - i * 0.013 : 0.028 - i * 0.007) + ')')
+        g.addColorStop(1, 'rgba(' + V.theme.b + ',0)')
+        ctx.fillStyle = g
+        ctx.beginPath()
+        ctx.ellipse(0, 0, w * 0.5, h * 0.5, 0, 0, Math.PI * 2)
+        ctx.fill()
+      }
+      ctx.restore()
+    }
+
+    // 星座：随机几颗星连成折线，亮起来停一会儿再退掉
+    function fxConstellation(ctx, V, S, t) {
+      if (!S.const) S.const = { pts: [], born: 0, until: 0 }
+      const c = S.const
+      if (t > c.until) {
+        const n = 5 + ((Math.random() * 3) | 0)
+        c.pts = []
+        let x = V.w * (0.12 + Math.random() * 0.3)
+        let y = V.h * (0.12 + Math.random() * 0.45)
+        for (let i = 0; i < n; i += 1) {
+          c.pts.push({ x, y })
+          x += (Math.random() - 0.32) * V.w * 0.16
+          y += (Math.random() - 0.5) * V.h * 0.19
+          x = Math.max(V.w * 0.06, Math.min(V.w * 0.94, x))
+          y = Math.max(V.h * 0.06, Math.min(V.h * 0.94, y))
+        }
+        c.born = t
+        c.until = t + 24 + Math.random() * 18
+      }
+      const age = t - c.born
+      const life = c.until - c.born
+      let a = 0
+      if (age < 3) a = age / 3
+      else if (age < life - 4) a = 1
+      else if (age < life) a = Math.max(0, 1 - (age - (life - 4)) / 4)
+      if (a <= 0.01 || c.pts.length < 2) return
+
+      ctx.strokeStyle = 'rgba(' + V.theme.b + ',' + (0.09 * a * (V.dark ? 1 : 0.7)).toFixed(3) + ')'
+      ctx.lineWidth = 0.8
+      ctx.beginPath()
+      ctx.moveTo(c.pts[0].x, c.pts[0].y)
+      for (let i = 1; i < c.pts.length; i += 1) ctx.lineTo(c.pts[i].x, c.pts[i].y)
+      ctx.stroke()
+      for (let i = 0; i < c.pts.length; i += 1) {
+        const p = c.pts[i]
+        ctx.beginPath()
+        ctx.fillStyle = 'rgba(235,242,255,' + (0.46 * a * (V.dark ? 1 : 0.6)).toFixed(3) + ')'
+        ctx.arc(p.x, p.y, 1.4, 0, Math.PI * 2)
+        ctx.fill()
+      }
+    }
+
+    // 星尘：比星星更小更淡，慢慢飘
+    function fxDust(ctx, V, S, t, dt) {
+      if (!S.dust) {
+        S.dust = []
+        const n = Math.max(28, Math.min(80, Math.round((V.w * V.h) / 26000)))
+        for (let i = 0; i < n; i += 1) {
+          S.dust.push({
+            x: Math.random() * V.w, y: Math.random() * V.h,
+            vx: (Math.random() - 0.5) * 7, vy: (Math.random() - 0.5) * 7,
+            r: 0.5 + Math.random() * 0.9,
+            a: 0.05 + Math.random() * 0.11,
+          })
+        }
+      }
+      for (let i = 0; i < S.dust.length; i += 1) {
+        const d = S.dust[i]
+        d.x += d.vx * dt
+        d.y += d.vy * dt
+        if (d.x < 0) d.x += V.w
+        else if (d.x > V.w) d.x -= V.w
+        if (d.y < 0) d.y += V.h
+        else if (d.y > V.h) d.y -= V.h
+        ctx.beginPath()
+        ctx.fillStyle = 'rgba(' + V.theme.b + ',' + (d.a * (V.dark ? 1 : 0.55)).toFixed(3) + ')'
+        ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2)
+        ctx.fill()
+      }
+    }
+
     function fxStars(ctx, V, S, t, dt) {
       for (let i = 0; i < S.stars.length; i += 1) {
         const s = S.stars[i]
         s.ph += dt * s.sp
-        const a = Math.max(0, (V.dark ? 0.5 : 0.24) + Math.sin(s.ph) * (V.dark ? 0.3 : 0.12))
+        // 偶发爆亮：每颗星有自己的概率，亮一下再退回去
+        if (!s.burst) s.burst = 0
+        if (s.burst > 0) s.burst = Math.max(0, s.burst - dt * 0.55)
+        else if (Math.random() < dt * (s.sp > 1.1 ? 0.09 : 0.03)) s.burst = 1
+        let a = Math.max(0, (V.dark ? 0.5 : 0.24) + Math.sin(s.ph) * (V.dark ? 0.3 : 0.12))
+        a = Math.min(0.98, a + s.burst * (V.dark ? 0.75 : 0.45))
+        const r = s.r * (1 + s.burst * 0.8)
         if (a < 0.01) continue
         ctx.beginPath()
         ctx.fillStyle = 'rgba(' + s.c + ',' + a.toFixed(3) + ')'
-        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2)
+        ctx.arc(s.x, s.y, r, 0, Math.PI * 2)
         ctx.fill()
+        if (s.burst > 0.35) {
+          ctx.beginPath()
+          ctx.fillStyle = 'rgba(' + s.c + ',' + (s.burst * 0.18).toFixed(3) + ')'
+          ctx.arc(s.x, s.y, r * 3.4, 0, Math.PI * 2)
+          ctx.fill()
+        }
       }
     }
 
@@ -758,6 +859,9 @@ html[data-meteor-skin="full"] [class*="pill"] {
         // 动效
         const fx = theme.fx
         if (fx.includes('nebula')) fxNebula(ctx, V, t)
+        if (fx.includes('milkyway')) fxMilkyWay(ctx, V, t)
+        if (fx.includes('dust')) fxDust(ctx, V, scene, t, dt)
+        if (fx.includes('constellation')) fxConstellation(ctx, V, scene, t)
         if (fx.includes('stars')) fxStars(ctx, V, scene, t, dt)
         if (fx.includes('tower')) fxTower(ctx, V, scene, t)
         if (fx.includes('domearc')) fxDomeArc(ctx, V, scene, t)
