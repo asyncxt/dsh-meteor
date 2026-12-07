@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-meteor",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -9,7 +9,7 @@
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./package.json": "./package.json"
   },
-  "files": ["index.js", "client.js", "cordis.patch.yml"],
+  "files": ["index.js", "client.js", "cordis.patch.yml", "README.md", "CHANGELOG.md"],
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
