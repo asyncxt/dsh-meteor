@@ -47,8 +47,8 @@ window.__ModuleLoader__.load({
 
     const THEMES = [
       { id: 'starlight', name: '星辰', base: '#05060d', a: '167,139,250', b: '110,168,254',
-        bg: 'black', fx: ['nebula', 'milkyway', 'aurora', 'dust', 'stars', 'constellation', 'embers', 'meteor', 'trails', 'ripple', 'vignette'], hud: [],
-        hint: '星云、银河、极光、星座、星尘、流星、萤火' },
+        bg: 'black', fx: ['nebula', 'milkyway', 'dust', 'stars', 'constellation', 'embers', 'meteor', 'trails', 'ripple', 'vignette'], hud: [],
+        hint: '星云、银河、星座、星尘、流星、萤火' },
       { id: 'play', name: '游玩', base: '#08080c', a: '110,168,254', b: '249,168,212',
         bg: 'grid', fx: ['judgment', 'notes', 'stars'], hud: ['progress', 'score', 'diff'],
         hint: '一条会动的判定线，音符落下来' },
