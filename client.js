@@ -50,8 +50,8 @@ window.__ModuleLoader__.load({
         bg: 'grid', fx: ['judgment', 'notes', 'stars'], hud: ['progress', 'score', 'diff'],
         hint: '一条会动的判定线，音符落下来' },
       { id: 'select', name: '选歌', base: '#0d0d12', a: '167,139,250', b: '249,168,212',
-        bg: 'artwork', fx: ['sweep'], hud: ['rks', 'diffs'],
-        hint: '左边列表，右边曲绘' },
+        bg: 'none', fx: [], hud: [],
+        hint: '官方选歌界面 · 复刻' },
       { id: 'home', name: '主界面', base: '#101014', a: '235,242,255', b: '110,168,254',
         bg: 'parallelogram', fx: ['blocks'], hud: [],
         hint: '平行四边形章节块，横向漂' },
@@ -89,6 +89,116 @@ window.__ModuleLoader__.load({
 
     const pick = (arr) => arr[(Math.random() * arr.length) | 0]
     const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
+
+    // ---------------- 选歌界面：曲目 ----------------
+    // 原创曲名，别用游戏的（发视频会被扒）
+    const SONGS = [
+      { t: 'Vesperline', a: 'Rin', h: 226, d: 15, best: '998,241', s: 'S' },
+      { t: 'Hollow Tide', a: 'Kuro', h: 262, d: 14, best: '992,318', s: 'V' },
+      { t: 'Serein', a: 'Nyx', h: 198, d: 13, best: '985,004', s: '' },
+      { t: 'Fading Ark', a: 'Sable', h: 288, d: 15, best: '971,560', s: '' },
+      { t: 'Nocturne 09', a: 'Rin', h: 246, d: 16, best: '960,222', s: '' },
+      { t: 'Pale Signal', a: 'Iris', h: 210, d: 12, best: '1,000,000', s: 'φ' },
+      { t: 'Quiet Sky', a: 'Kuro', h: 178, d: 11, best: '954,108', s: '' },
+      { t: 'Aurora Loop', a: 'Nyx', h: 300, d: 14, best: '948,733', s: '' },
+    ]
+
+    // ---------------- 选歌界面 CSS ----------------
+
+    const SELECT_CSS = `
+.ms-root {
+  --ms-op: .84;
+  position: absolute; inset: 0; overflow: hidden;
+  opacity: var(--ms-op);
+  font-family: "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  color: #f2f4fa; pointer-events: none; user-select: none;
+  display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(80% 90% at 50% 46%, #0a0b14 0%, #05060a 76%);
+}
+.ms-canvas { position: relative; width: 1920px; height: 1080px; flex: none; transform-origin: center center; }
+.ms-bg {
+  position: absolute; inset: -10%;
+  background:
+    radial-gradient(74% 84% at 52% 20%, hsl(var(--h, 288) 70% 42% / .52), transparent 72%),
+    radial-gradient(62% 72% at 86% 80%, hsl(206 78% 40% / .34), transparent 74%),
+    radial-gradient(58% 66% at 12% 62%, hsl(268 62% 28% / .40), transparent 76%),
+    #06070d;
+  filter: blur(56px) saturate(1.2);
+}
+.ms-veil {
+  position: absolute; inset: 0;
+  background:
+    linear-gradient(180deg, rgba(4,5,10,.52) 0%, rgba(4,5,10,.16) 22%, rgba(4,5,10,.22) 60%, rgba(4,5,10,.70) 100%),
+    linear-gradient(90deg, rgba(4,5,10,.60) 0%, rgba(4,5,10,.04) 30%, rgba(4,5,10,.02) 66%, rgba(4,5,10,.46) 100%);
+}
+.ms-top {
+  position: absolute; left: 64px; right: 64px; top: 44px;
+  display: flex; align-items: center; gap: 22px;
+  font-size: 13px; letter-spacing: 5px; color: rgba(242,244,250,.40);
+}
+.ms-back { font-size: 30px; letter-spacing: 0; color: rgba(242,244,250,.66); line-height: 1; margin-top: -4px; }
+.ms-chapter b { color: rgba(242,244,250,.92); font-weight: 600; letter-spacing: 2px; }
+.ms-rks { margin-left: auto; display: flex; align-items: baseline; gap: 12px; letter-spacing: 0; }
+.ms-rks span { font-size: 10px; letter-spacing: 5px; color: rgba(242,244,250,.34); }
+.ms-rks b { font: 200 34px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; color: #fff; letter-spacing: 1px; font-variant-numeric: tabular-nums; }
+.ms-list { position: absolute; left: 64px; top: 50%; transform: translateY(-50%); width: 436px; display: flex; flex-direction: column; }
+.ms-sort { font-size: 10px; letter-spacing: 6px; color: rgba(242,244,250,.28); padding-left: 22px; margin-bottom: 22px; }
+.ms-song {
+  position: relative; display: flex; align-items: center;
+  height: 60px; padding-left: 22px;
+  font-size: 19px; letter-spacing: .2px;
+  color: rgba(242,244,250,.50);
+  transition: color .45s ease;
+}
+.ms-song i { position: absolute; left: 0; top: 50%; width: 3px; height: 0; background: #fff; transform: translateY(-50%); transition: height .45s cubic-bezier(.2,.8,.2,1); }
+.ms-song em { margin-left: auto; font-style: normal; font-size: 13px; font-family: ui-monospace, Consolas, monospace; color: rgba(242,244,250,.26); }
+.ms-song.on { color: #fff; }
+.ms-song.on i { height: 26px; }
+.ms-song.on em { color: rgba(242,244,250,.6); }
+.ms-stage { position: absolute; left: 660px; right: 64px; top: 50%; transform: translateY(-50%); }
+.ms-cover { position: relative; width: 620px; height: 620px; box-shadow: 0 34px 100px rgba(0,0,0,.62), 0 0 0 1px rgba(255,255,255,.10); transform: rotate(-.8deg); }
+.ms-cover-in {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(120% 100% at 20% 10%, hsl(var(--h) 72% 62% / .95), transparent 62%),
+    radial-gradient(90% 90% at 88% 82%, hsl(calc(var(--h) + 42) 70% 48% / .9), transparent 66%),
+    linear-gradient(150deg, hsl(var(--h) 60% 16%), hsl(calc(var(--h) + 26) 55% 9%));
+  transition: background 1s ease;
+}
+.ms-cover-in::after { content: ""; position: absolute; inset: 0; background-image: repeating-linear-gradient(115deg, rgba(255,255,255,.05) 0 1px, transparent 1px 7px); mix-blend-mode: overlay; }
+.ms-mirror { position: absolute; left: 18px; bottom: 16px; font-size: 11px; letter-spacing: 2px; color: rgba(255,255,255,.55); border: 1px solid rgba(255,255,255,.22); padding: 3px 9px; }
+.ms-title { margin-top: 38px; font-size: 48px; font-weight: 700; letter-spacing: -.4px; line-height: 1.06; color: #fff; }
+.ms-artist { margin-top: 10px; font-size: 13px; letter-spacing: 4px; color: rgba(242,244,250,.42); }
+.ms-diffs { display: flex; gap: 12px; margin-top: 38px; }
+.ms-diff {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-width: 112px; height: 46px; padding: 0 16px;
+  font: 600 14px/1 ui-monospace, Consolas, monospace; letter-spacing: 2px;
+  color: rgba(242,244,250,.38);
+  border: 1px solid rgba(255,255,255,.13);
+  clip-path: polygon(11px 0, 100% 0, calc(100% - 11px) 100%, 0 100%);
+  transition: color .3s, background .3s, border-color .3s;
+}
+.ms-diff b { font-weight: 300; opacity: .55; }
+.ms-diff[data-k="EZ"] { --c: #4CAF50; }
+.ms-diff[data-k="HD"] { --c: #2196F3; }
+.ms-diff[data-k="IN"] { --c: #F44336; }
+.ms-diff[data-k="AT"] { --c: #9C27B0; }
+.ms-diff.on { color: #fff; border-color: var(--c); background: color-mix(in srgb, var(--c) 30%, transparent); box-shadow: 0 0 26px color-mix(in srgb, var(--c) 26%, transparent); }
+.ms-best { margin-top: 32px; display: flex; align-items: baseline; gap: 14px; font-size: 12px; letter-spacing: 3px; color: rgba(242,244,250,.36); }
+.ms-best b { font: 300 26px/1 ui-monospace, Consolas, monospace; color: rgba(242,244,250,.9); font-variant-numeric: tabular-nums; }
+.ms-best s { text-decoration: none; font: 600 16px/1 ui-monospace, Consolas, monospace; color: #FFC83D; }
+.ms-play {
+  position: absolute; right: 64px; bottom: 104px;
+  width: 232px; height: 64px; display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 600; letter-spacing: 8px;
+  color: #06070c; background: #f2f4fa;
+  clip-path: polygon(16px 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
+  animation: ms-play 4.6s ease-in-out infinite;
+}
+@keyframes ms-play { 0%,100% { box-shadow: 0 0 30px rgba(255,255,255,.10) } 50% { box-shadow: 0 0 58px rgba(255,255,255,.28) } }
+`
+
 
     // ---------------- 皮肤 CSS ----------------
 
@@ -778,6 +888,75 @@ html[data-meteor-skin="full"] [class*="pill"] {
       }, nodes)
     }
 
+    // ---------------- 选歌界面（官方布局复刻） ----------------
+
+    function SelectScreen() {
+      const [idx, setIdx] = useState(0)
+      const [scale, setScale] = useState(1)
+
+      useEffect(() => {
+        const id = setInterval(() => setIdx((i) => (i + 1) % SONGS.length), 7200)
+        return () => clearInterval(id)
+      }, [])
+
+      useEffect(() => {
+        const calc = () => setScale(Math.min(window.innerWidth / 1920, window.innerHeight / 1080))
+        calc()
+        window.addEventListener('resize', calc)
+        return () => window.removeEventListener('resize', calc)
+      }, [])
+
+      const cur = SONGS[idx]
+      const rows = [['EZ', 4], ['HD', 9], ['IN', cur.d], ['AT', 16]]
+
+      return h('div', { className: 'ms-root' },
+        h('div', { className: 'ms-canvas', style: { transform: 'scale(' + scale + ')' } },
+          h('div', { className: 'ms-bg', style: { '--h': String(cur.h) } }),
+          h('div', { className: 'ms-veil' }),
+          h('div', { className: 'ms-top' },
+            h('div', { className: 'ms-back' }, '‹'),
+            h('div', { className: 'ms-chapter' }, 'CHAPTER 9', h('b', null, ' · 穹顶孤舟')),
+            h('div', { className: 'ms-rks' },
+              h('span', null, 'RKS'),
+              h('b', null, '15.23'),
+            ),
+          ),
+          h('aside', { className: 'ms-list' },
+            h('div', { className: 'ms-sort' }, '↓ 定数'),
+            SONGS.map((s, i) =>
+              h('div', { key: s.t, className: 'ms-song' + (i === idx ? ' on' : '') },
+                h('i'),
+                h('span', null, s.t),
+                h('em', null, String(s.d)),
+              ),
+            ),
+          ),
+          h('main', { className: 'ms-stage' },
+            h('div', { className: 'ms-cover', style: { '--h': String(cur.h) } },
+              h('div', { className: 'ms-cover-in' }),
+              h('div', { className: 'ms-mirror' }, 'MIRROR'),
+            ),
+            h('div', { className: 'ms-title' }, cur.t),
+            h('div', { className: 'ms-artist' }, cur.a),
+            h('div', { className: 'ms-diffs' },
+              rows.map(([k, n]) =>
+                h('div', { key: k, className: 'ms-diff' + (k === 'IN' ? ' on' : ''), 'data-k': k },
+                  k,
+                  h('b', null, String(n)),
+                ),
+              ),
+            ),
+            h('div', { className: 'ms-best' },
+              '最高分',
+              h('b', null, cur.best),
+              cur.s ? h('s', null, cur.s) : null,
+            ),
+          ),
+          h('div', { className: 'ms-play' }, 'PLAY'),
+        ),
+      )
+    }
+
     // ---------------- 主组件 ----------------
 
     function readStore(key, fallback) {
@@ -809,8 +988,8 @@ html[data-meteor-skin="full"] [class*="pill"] {
       const canvasRef = useRef(null)
       const sceneRef = useRef(null)
       const [themeId, setThemeId] = useState(() => {
-        const id = readStore(STORE_KEY, THEMES[0].id)
-        return THEMES.some((t) => t.id === id) ? id : THEMES[0].id
+        const id = readStore(STORE_KEY, 'select')
+        return THEMES.some((t) => t.id === id) ? id : 'select'
       })
       const [skin, setSkin] = useState(() => {
         const v = readStore(SKIN_KEY, 'off')
@@ -834,6 +1013,17 @@ html[data-meteor-skin="full"] [class*="pill"] {
       useEffect(() => {
         try { window.localStorage.setItem(STORE_KEY, theme.id) } catch { /* 忽略 */ }
       }, [theme.id])
+
+      // 选歌界面的样式只注入一次
+      useEffect(() => {
+        let el = document.getElementById('dsh-meteor-select')
+        if (!el) {
+          el = document.createElement('style')
+          el.id = 'dsh-meteor-select'
+          el.textContent = SELECT_CSS
+          document.head.appendChild(el)
+        }
+      }, [])
 
       useEffect(() => {
         try { window.localStorage.setItem(SKIN_KEY, skin) } catch { /* 忽略 */ }
@@ -867,6 +1057,7 @@ html[data-meteor-skin="full"] [class*="pill"] {
           style: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', display: 'block', pointerEvents: 'none' },
         }),
         h(Hud, { theme, stats, visible: true }),
+        theme.id === 'select' ? h(SelectScreen) : null,
         // 主题面板
         panel ? h('div', {
           style: {
