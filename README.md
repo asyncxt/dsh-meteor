@@ -21,10 +21,10 @@
 
 ### 方式一：tarball（推荐）
 
-从 Release 下载 `dsh-meteor-1.0.0.tgz`，然后：
+从 Release 下载 `local-dsh-meteor-1.0.0.tgz`，然后：
 
 ```powershell
-dsh plugin add ./dsh-meteor-1.0.0.tgz --profile <你的 profile>
+dsh plugin add ./local-dsh-meteor-1.0.0.tgz --profile <你的 profile>
 ```
 
 ### 方式二：源码
