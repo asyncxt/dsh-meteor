@@ -47,8 +47,8 @@ window.__ModuleLoader__.load({
 
     const THEMES = [
       { id: 'starlight', name: '星辰', base: '#05060d', a: '167,139,250', b: '110,168,254',
-        bg: 'black', fx: ['nebula', 'milkyway', 'stars', 'dust', 'constellation', 'meteor'], hud: [],
-        hint: '星云、银河、星座、星尘和流星' },
+        bg: 'black', fx: ['nebula', 'milkyway', 'aurora', 'dust', 'stars', 'constellation', 'embers', 'meteor', 'trails', 'ripple', 'vignette'], hud: [],
+        hint: '星云、银河、极光、星座、星尘、流星、萤火' },
       { id: 'play', name: '游玩', base: '#08080c', a: '110,168,254', b: '249,168,212',
         bg: 'grid', fx: ['judgment', 'notes', 'stars'], hud: ['progress', 'score', 'diff'],
         hint: '一条会动的判定线，音符落下来' },
@@ -556,6 +556,123 @@ html[data-meteor-skin="full"] [class*="pill"] {
       }
     }
 
+    // 极光幕：顶部几道波浪形的柔光，慢慢飘
+    function fxAurora(ctx, V, t) {
+      const bands = 4
+      for (let i = 0; i < bands; i += 1) {
+        const y0 = V.h * (0.04 + i * 0.055)
+        const hue = i % 2 ? V.theme.a : V.theme.b
+        const g = ctx.createLinearGradient(0, y0, 0, y0 + V.h * 0.30)
+        g.addColorStop(0, 'rgba(' + hue + ',' + (V.dark ? 0.045 : 0.026) + ')')
+        g.addColorStop(1, 'rgba(' + hue + ',0)')
+        ctx.fillStyle = g
+        ctx.beginPath()
+        ctx.moveTo(0, y0)
+        for (let x = 0; x <= V.w; x += 18) {
+          const y = y0 + Math.sin(x * 0.0042 + t * 0.28 + i * 1.7) * 20 + Math.sin(x * 0.011 + t * 0.16) * 8
+          ctx.lineTo(x, y)
+        }
+        ctx.lineTo(V.w, y0 + V.h * 0.30)
+        ctx.lineTo(0, y0 + V.h * 0.30)
+        ctx.closePath()
+        ctx.fill()
+      }
+    }
+
+    // 上升的光点：从底部慢慢升起来，像萤火
+    function fxEmbers(ctx, V, S, t, dt) {
+      if (!S.embers) {
+        S.embers = []
+        const n = Math.max(10, Math.min(22, Math.round(V.w / 90)))
+        for (let i = 0; i < n; i += 1) {
+          S.embers.push({
+            x: Math.random() * V.w, y: Math.random() * V.h,
+            vy: -8 - Math.random() * 16,
+            r: 0.6 + Math.random() * 0.8,
+            a: 0.08 + Math.random() * 0.18,
+            ph: Math.random() * Math.PI * 2,
+          })
+        }
+      }
+      for (let i = 0; i < S.embers.length; i += 1) {
+        const e = S.embers[i]
+        e.y += e.vy * dt
+        e.ph += dt * 0.9
+        if (e.y < -12) {
+          e.y = V.h + 12
+          e.x = Math.random() * V.w
+        }
+        const k = 0.45 + 0.55 * Math.sin(e.ph)
+        const a = e.a * k * (V.dark ? 1 : 0.5)
+        if (a < 0.01) continue
+        ctx.beginPath()
+        ctx.fillStyle = 'rgba(' + V.theme.a + ',' + a.toFixed(3) + ')'
+        ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2)
+        ctx.fill()
+      }
+    }
+
+    // 光晕涟漪：很远的地方偶尔扩开一圈
+    function fxRipple(ctx, V, S, t, dt) {
+      if (!S.ripples) S.ripples = []
+      if (Math.random() < dt * 0.12 && S.ripples.length < 3) {
+        S.ripples.push({
+          x: V.w * (0.1 + Math.random() * 0.8),
+          y: V.h * (0.1 + Math.random() * 0.8),
+          r: 0, life: 0, ttl: 7 + Math.random() * 5,
+        })
+      }
+      for (let i = S.ripples.length - 1; i >= 0; i -= 1) {
+        const rp = S.ripples[i]
+        rp.life += dt
+        rp.r += 26 * dt
+        const k = 1 - rp.life / rp.ttl
+        if (k <= 0) {
+          S.ripples.splice(i, 1)
+          continue
+        }
+        ctx.beginPath()
+        ctx.strokeStyle = 'rgba(' + V.theme.b + ',' + (0.085 * k * (V.dark ? 1 : 0.6)).toFixed(3) + ')'
+        ctx.lineWidth = 1
+        ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2)
+        ctx.stroke()
+      }
+    }
+
+    // 流星余迹：划过之后留一道很淡的残影，慢慢散
+    function fxTrails(ctx, V, S, t, dt) {
+      if (!S.trails) S.trails = []
+      for (let i = S.trails.length - 1; i >= 0; i -= 1) {
+        const tr = S.trails[i]
+        tr.life += dt
+        const k = 1 - tr.life / tr.ttl
+        if (k <= 0) {
+          S.trails.splice(i, 1)
+          continue
+        }
+        const g = ctx.createLinearGradient(tr.x1, tr.y1, tr.x2, tr.y2)
+        g.addColorStop(0, 'rgba(' + tr.c + ',0)')
+        g.addColorStop(1, 'rgba(' + tr.c + ',' + (0.22 * k).toFixed(3) + ')')
+        ctx.strokeStyle = g
+        ctx.lineWidth = 1
+        ctx.beginPath()
+        ctx.moveTo(tr.x1, tr.y1)
+        ctx.lineTo(tr.x2, tr.y2)
+        ctx.stroke()
+      }
+    }
+
+    // 暗角：四周轻轻压一下，中间更亮
+    function fxVignette(ctx, V) {
+      const cx = V.w / 2
+      const cy = V.h / 2
+      const g = ctx.createRadialGradient(cx, cy, Math.min(V.w, V.h) * 0.34, cx, cy, Math.max(V.w, V.h) * 0.78)
+      g.addColorStop(0, 'rgba(0,0,0,0)')
+      g.addColorStop(1, 'rgba(0,0,0,' + (V.dark ? 0.34 : 0.10) + ')')
+      ctx.fillStyle = g
+      ctx.fillRect(0, 0, V.w, V.h)
+    }
+
     function fxMeteor(ctx, V, S, t, dt, fast) {
       if (V.reduce) return
       if (t > S.nextMeteor && S.meteors.length < 8) {
@@ -577,7 +694,19 @@ html[data-meteor-skin="full"] [class*="pill"] {
         m.x += m.vx * dt
         m.y += m.vy * dt
         const k = m.life / m.ttl
-        if (k >= 1 || m.y > V.h + 200 || m.x < -300 || m.x > V.w + 300) { S.meteors.splice(i, 1); continue }
+        if (k >= 1 || m.y > V.h + 200 || m.x < -300 || m.x > V.w + 300) {
+          // 留一道残影再走
+          if (!S.trails) S.trails = []
+          const mm = Math.hypot(m.vx, m.vy) || 1
+          S.trails.push({
+            x1: m.x - (m.vx / mm) * m.len * 0.55,
+            y1: m.y - (m.vy / mm) * m.len * 0.55,
+            x2: m.x, y2: m.y,
+            life: 0, ttl: 1.3, c: m.c,
+          })
+          S.meteors.splice(i, 1)
+          continue
+        }
         const fade = k < 0.12 ? k / 0.12 : k > 0.72 ? Math.max(0, (1 - k) / 0.28) : 1
         const mag = Math.hypot(m.vx, m.vy) || 1
         const tx = m.x - (m.vx / mag) * m.len
@@ -860,8 +989,10 @@ html[data-meteor-skin="full"] [class*="pill"] {
         const fx = theme.fx
         if (fx.includes('nebula')) fxNebula(ctx, V, t)
         if (fx.includes('milkyway')) fxMilkyWay(ctx, V, t)
+        if (fx.includes('aurora')) fxAurora(ctx, V, t)
         if (fx.includes('dust')) fxDust(ctx, V, scene, t, dt)
         if (fx.includes('constellation')) fxConstellation(ctx, V, scene, t)
+        if (fx.includes('embers')) fxEmbers(ctx, V, scene, t, dt)
         if (fx.includes('stars')) fxStars(ctx, V, scene, t, dt)
         if (fx.includes('tower')) fxTower(ctx, V, scene, t)
         if (fx.includes('domearc')) fxDomeArc(ctx, V, scene, t)
@@ -879,6 +1010,9 @@ html[data-meteor-skin="full"] [class*="pill"] {
         if (fx.includes('pulse')) fxPulse(ctx, V, scene, t)
         if (fx.includes('meteor')) fxMeteor(ctx, V, scene, t, dt, false)
         if (fx.includes('fastmeteor')) fxMeteor(ctx, V, scene, t, dt, true)
+        if (fx.includes('trails')) fxTrails(ctx, V, scene, t, dt)
+        if (fx.includes('ripple')) fxRipple(ctx, V, scene, t, dt)
+        if (fx.includes('vignette')) fxVignette(ctx, V)
 
         raf = requestAnimationFrame(frame)
       }
