@@ -457,8 +457,8 @@ html[data-meteor-skin="full"] [class*="pill"] {
 
     function fxMeteor(ctx, V, S, t, dt, fast) {
       if (V.reduce) return
-      if (t > S.nextMeteor && S.meteors.length < 3) {
-        S.nextMeteor = t + (fast ? 1.0 + Math.random() * 1.6 : 2.2 + Math.random() * 4.4)
+      if (t > S.nextMeteor && S.meteors.length < 8) {
+        S.nextMeteor = t + (fast ? 0.35 + Math.random() * 0.9 : 0.7 + Math.random() * 1.9)
         const dir = Math.random() < 0.5 ? -1 : 1
         const tilt = 0.32 + Math.random() * 0.5
         const sp = (fast ? 620 : 380) + Math.random() * 240
